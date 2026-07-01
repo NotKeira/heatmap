@@ -15,8 +15,10 @@ jobs:
   publish-image:
     runs-on: ubuntu-latest
     outputs:
-      image: ${{ steps.meta.outputs.image }}
-      image_latest: ${{ steps.meta.outputs.image_latest }}
+      image_web: ${{ steps.meta.outputs.image_web }}
+      image_web_latest: ${{ steps.meta.outputs.image_web_latest }}
+      image_api: ${{ steps.meta.outputs.image_api }}
+      image_api_latest: ${{ steps.meta.outputs.image_api_latest }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,21 +37,34 @@ jobs:
         id: meta
         shell: bash
         run: |
-          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
-          IMAGE_LATEST="ghcr.io/${GITHUB_REPOSITORY,,}:latest"
-          echo "image=${IMAGE}" >> "$GITHUB_OUTPUT"
-          echo "image_latest=${IMAGE_LATEST}" >> "$GITHUB_OUTPUT"
-          echo "Using image: ${IMAGE}"
+          IMAGE_WEB="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+          IMAGE_WEB_LATEST="ghcr.io/${GITHUB_REPOSITORY,,}:latest"
+          IMAGE_API="ghcr.io/${GITHUB_REPOSITORY,,}-api:${GITHUB_REF_NAME}"
+          IMAGE_API_LATEST="ghcr.io/${GITHUB_REPOSITORY,,}-api:latest"
+          echo "image_web=${IMAGE_WEB}" >> "$GITHUB_OUTPUT"
+          echo "image_web_latest=${IMAGE_WEB_LATEST}" >> "$GITHUB_OUTPUT"
+          echo "image_api=${IMAGE_API}" >> "$GITHUB_OUTPUT"
+          echo "image_api_latest=${IMAGE_API_LATEST}" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push image
+      - name: Build and push web image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./Dockerfile
           push: true
           tags: |
-            ${{ steps.meta.outputs.image }}
-            ${{ steps.meta.outputs.image_latest }}
+            ${{ steps.meta.outputs.image_web }}
+            ${{ steps.meta.outputs.image_web_latest }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.api
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image_api }}
+            ${{ steps.meta.outputs.image_api_latest }}
 
   deploy-k8s:
     needs: publish-image
@@ -75,14 +90,19 @@ jobs:
       - name: Render deployment image
         shell: bash
         run: |
-          IMAGE='${{ needs.publish-image.outputs.image }}'
-          sed "s|your-registry/heatmap-simulator:latest|${IMAGE}|g" k8s/deployment.yaml > /tmp/deployment.rendered.yaml
+          IMAGE_WEB='${{ needs.publish-image.outputs.image_web }}'
+          IMAGE_API='${{ needs.publish-image.outputs.image_api }}'
+          sed "s|your-registry/heatmap-simulator:latest|${IMAGE_WEB}|g" k8s/deployment.yaml > /tmp/deployment.web.rendered.yaml
+          sed "s|your-registry/heatmap-simulator-api:latest|${IMAGE_API}|g" k8s/api-deployment.yaml > /tmp/deployment.api.rendered.yaml
 
       - name: Deploy manifests
         run: |
-          kubectl apply -f /tmp/deployment.rendered.yaml
+          kubectl apply -f /tmp/deployment.web.rendered.yaml
+          kubectl apply -f /tmp/deployment.api.rendered.yaml
           kubectl apply -f k8s/service.yaml
+          kubectl apply -f k8s/api-service.yaml
           kubectl apply -f k8s/ingress.yaml
           kubectl apply -f k8s/poddisruptionbudget.yaml
           kubectl apply -f k8s/hpa.yaml
           kubectl apply -f k8s/networkpolicy.yaml
+          kubectl apply -f k8s/api-networkpolicy.yaml

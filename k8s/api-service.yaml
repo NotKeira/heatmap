@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: heatmap-api
+spec:
+  selector:
+    app: heatmap-api
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8787
+      targetPort: 8787
+  type: ClusterIP

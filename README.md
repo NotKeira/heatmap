@@ -1,7 +1,7 @@
 # Heatmap Simulator
 
 Browser-based heatmap simulator built with TypeScript and a lightweight Node toolchain.  
-The app is packaged as static assets for NGINX and includes Kubernetes deployment manifests.
+The app uses a backend simulation API with an SSE live stream, plus static frontend delivery through NGINX.
 
 ## Stack
 
@@ -16,10 +16,12 @@ The app is packaged as static assets for NGINX and includes Kubernetes deploymen
 ```bash
 pnpm install
 pnpm build
+pnpm api:dev
 pnpm dev
 ```
 
-Development server default: `http://localhost:5173`
+Frontend dev server: `http://localhost:5173`  
+Backend API server: `http://localhost:8787`
 
 ## Scripts
 
@@ -27,8 +29,19 @@ Development server default: `http://localhost:5173`
 | --- | --- |
 | `pnpm build` | Compile TypeScript and prepare `dist/` |
 | `pnpm dev` | Build and serve `dist/` locally |
+| `pnpm api:dev` | Run backend simulation API with SSE |
 | `pnpm start` | Serve existing `dist/` |
 | `pnpm typecheck` | Run TypeScript checks without emitting files |
+
+## Backend API
+
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/api/health` | GET | Health status |
+| `/api/config` | GET | Current simulation config |
+| `/api/config` | POST | Update simulation config |
+| `/api/reset` | POST | Reset heatmap state |
+| `/api/stream` | GET (SSE) | Live heatmap frame stream |
 
 ## Deploying with NGINX (host-level)
 
@@ -39,22 +52,26 @@ Development server default: `http://localhost:5173`
 
 ## Deploying to Kubernetes
 
-1. Build and push the container image from `Dockerfile`.
-2. Update image value in `k8s/deployment.yaml`.
+1. Build and push container images from `Dockerfile` and `Dockerfile.api`.
+2. Update image values in `k8s/deployment.yaml` and `k8s/api-deployment.yaml`.
 3. Apply manifests:
 
 ```bash
 kubectl apply -f k8s/deployment.yaml
+kubectl apply -f k8s/api-deployment.yaml
 kubectl apply -f k8s/service.yaml
+kubectl apply -f k8s/api-service.yaml
 kubectl apply -f k8s/ingress.yaml
 kubectl apply -f k8s/poddisruptionbudget.yaml
 kubectl apply -f k8s/hpa.yaml
 kubectl apply -f k8s/networkpolicy.yaml
+kubectl apply -f k8s/api-networkpolicy.yaml
 ```
 
 ### Production hardening defaults included
 
 - Non-root NGINX container on port `8080`
+- Non-root API container on port `8787`
 - Read-only root filesystem and dropped Linux capabilities
 - Runtime seccomp profile (`RuntimeDefault`)
 - CPU/memory requests and limits
@@ -69,7 +86,7 @@ Workflows:
 
 - `CI` (`.github/workflows/ci.yml`): install, typecheck, build
 - `Release Please` (`.github/workflows/release-please.yml`): semantic version release PRs/tags
-- `CD (Release)` (`.github/workflows/cd-release.yml`): release image publish and optional cluster deploy
+- `CD (Release)` (`.github/workflows/cd-release.yml`): release image publish (web + API) and optional cluster deploy
 
 Conventional Commit rules used for semantic versioning:
 
