@@ -47,7 +47,21 @@ Development server default: `http://localhost:5173`
 kubectl apply -f k8s/deployment.yaml
 kubectl apply -f k8s/service.yaml
 kubectl apply -f k8s/ingress.yaml
+kubectl apply -f k8s/poddisruptionbudget.yaml
+kubectl apply -f k8s/hpa.yaml
+kubectl apply -f k8s/networkpolicy.yaml
 ```
+
+### Production hardening defaults included
+
+- Non-root NGINX container on port `8080`
+- Read-only root filesystem and dropped Linux capabilities
+- Runtime seccomp profile (`RuntimeDefault`)
+- CPU/memory requests and limits
+- Readiness/liveness probes tuned for static serving
+- PodDisruptionBudget and HorizontalPodAutoscaler
+- Default network policy with controlled ingress/egress
+- Security headers in NGINX configs
 
 ## CI/CD and versioning
 
